@@ -22,7 +22,11 @@ function toggleFavorite(article) {
 function isFavorite(article) {
   return favorites.value.some((a) => a.url === article.url)
 }
-
+function formatDate(value) {
+  if (!value) return ''
+  const date = new Date(value.replace(' ', 'T').replace(' +0000', 'Z'))
+  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
 async function fetchNews() {
   loading.value = true
   error.value = ''
@@ -51,6 +55,8 @@ async function fetchNews() {
       url: item.url,
       title: item.title,
       description: item.description,
+      author: item.author,
+      published: item.published,
       urlToImage: item.image && item.image !== 'None' ? item.image : null,
     }))
   } catch (err) {
@@ -67,24 +73,30 @@ onMounted(fetchNews)
   <main>
     <h1>Top Headlines</h1>
 
-    <label>
-      Category:
-      <select v-model="category" @change="fetchNews">
-        <option value="general">General</option>
-        <option value="business">Business</option>
-        <option value="technology">Technology</option>
-        <option value="sports">Sports</option>
-        <option value="health">Health</option>
-        <option value="science">Science</option>
-        <option value="entertainment">Entertainment</option>
-      </select>
-    </label>
+    <div class="controls">
+      <label>
+        Category:
+        <select v-model="category" @change="fetchNews">
+          <option value="general">General</option>
+          <option value="business">Business</option>
+          <option value="technology">Technology</option>
+          <option value="sports">Sports</option>
+          <option value="health">Health</option>
+          <option value="science">Science</option>
+          <option value="entertainment">Entertainment</option>
+        </select>
+      </label>
 
-    <input v-model="query" placeholder="Search headlines" @keyup.enter="fetchNews" />
-    <button @click="fetchNews">Search</button>
+      <input v-model="query" placeholder="Search headlines" @keyup.enter="fetchNews" />
+      <button @click="fetchNews">Search</button>
+    </div>
 
     <p v-if="loading">Loading news...</p>
-    <p v-else-if="error">Something went wrong: {{ error }}</p>
+    <div v-else-if="error">
+      <p>Something went wrong: {{ error }}</p>
+      <button @click="fetchNews">Try again</button>
+    </div>
+    <p v-else-if="articles.length === 0">No articles found. Try another category or search term.</p>
     <ul v-else>
       <li v-for="article in articles" :key="article.url" class="article">
         <img v-if="article.urlToImage" :src="article.urlToImage" :alt="article.title" width="300" />
@@ -92,6 +104,10 @@ onMounted(fetchNews)
           <a :href="article.url" target="_blank" rel="noopener">
             {{ article.title }}
           </a>
+          <p class="meta">
+            <span v-if="article.author">{{ article.author }} · </span>
+            <span>{{ formatDate(article.published) }}</span>
+          </p>
           <p>{{ article.description }}</p>
           <button @click="toggleFavorite(article)">
             {{ isFavorite(article) ? '★ Saved' : '☆ Save' }}
@@ -112,15 +128,122 @@ onMounted(fetchNews)
 </template>
 
 <style scoped>
+main {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: #1f2937;
+}
+
+h1 {
+  font-size: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin-top: 2rem;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: 1rem;
+  font-weight: 600;
+}
+
+select,
+input {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 1rem;
+}
+
+input {
+  min-width: 220px;
+  margin-right: 0.5rem;
+}
+
+button {
+  padding: 0.5rem 0.9rem;
+  border: none;
+  border-radius: 6px;
+  background: #2563eb;
+  color: white;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #1d4ed8;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
 .article {
   display: flex;
   gap: 1rem;
   list-style: none;
-  margin-bottom: 1.5rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: white;
 }
+
 .article img {
-  max-width: 300px;
-  height: auto;
-  border-radius: 6px;
+  width: 220px;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.article a {
+  color: #111827;
+  font-weight: 600;
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+
+.article a:hover {
+  text-decoration: underline;
+}
+
+.article p {
+  color: #4b5563;
+  margin: 0.5rem 0;
+}
+
+ul {
+  padding: 0;
+}
+
+@media (max-width: 640px) {
+  .article {
+    flex-direction: column;
+  }
+
+  .article img {
+    width: 100%;
+    height: auto;
+  }
+}
+.meta {
+  font-size: 0.85rem;
+  color: #6b7280;
 }
 </style>
