@@ -6,6 +6,28 @@ import { toasts } from './toast'
 const showTop = ref(false)
 const showHelp = ref(false)
 
+const sizes = [0.9, 1, 1.1, 1.2]
+const sizeIndex = ref(Number(localStorage.getItem('fontSizeIndex') ?? 1))
+
+function applySize() {
+  document.documentElement.style.setProperty('--font-scale', sizes[sizeIndex.value])
+  localStorage.setItem('fontSizeIndex', String(sizeIndex.value))
+}
+
+function biggerText() {
+  if (sizeIndex.value < sizes.length - 1) {
+    sizeIndex.value++
+    applySize()
+  }
+}
+
+function smallerText() {
+  if (sizeIndex.value > 0) {
+    sizeIndex.value--
+    applySize()
+  }
+}
+
 function onScroll() {
   showTop.value = window.scrollY > 400
 }
@@ -38,6 +60,7 @@ function onKeydown(event) {
 }
 
 onMounted(() => {
+  applySize()
   window.addEventListener('scroll', onScroll, { passive: true })
   window.addEventListener('keydown', onKeydown)
 })
@@ -51,6 +74,12 @@ onUnmounted(() => {
   <header class="nav">
     <RouterLink to="/">Headlines</RouterLink>
     <RouterLink to="/saved">Saved</RouterLink>
+    <div class="size-controls" role="group" aria-label="Text size">
+      <button @click="smallerText" :disabled="sizeIndex === 0" title="Smaller text">A−</button>
+      <button @click="biggerText" :disabled="sizeIndex === sizes.length - 1" title="Larger text">
+        A+
+      </button>
+    </div>
     <button class="help-btn" @click="showHelp = true" title="How to use">?</button>
     <button class="theme-toggle" @click="toggleTheme">
       {{ dark ? '☀ Light' : '☾ Dark' }}
@@ -93,9 +122,18 @@ onUnmounted(() => {
       </section>
 
       <section>
-        <h3>Save articles</h3>
+        <h3>Save and read</h3>
         <p>
-          Click ☆ Save on any story to keep it. Open the Saved page to find everything you've saved.
+          Click ☆ Save to keep a story. Stories you open are marked as read. On the Saved page you
+          can mark them read or unread.
+        </p>
+      </section>
+
+      <section>
+        <h3>Text size</h3>
+        <p>
+          Use A− and A+ in the top bar to make the text smaller or larger. Your choice is kept for
+          next time.
         </p>
       </section>
 
@@ -135,8 +173,25 @@ onUnmounted(() => {
 .nav a.router-link-active {
   text-decoration: underline;
 }
-.theme-toggle {
+.size-controls {
+  display: flex;
+  gap: 0.25rem;
   margin-left: auto;
+}
+.size-controls button {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.size-controls button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.theme-toggle {
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--border);
   border-radius: 6px;

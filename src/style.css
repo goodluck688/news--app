@@ -178,3 +178,6 @@ body,
 [data-theme='dark'] {
   color-scheme: dark;
 }
+html {
+  font-size: calc(16px * var(--font-scale, 1));
+}
