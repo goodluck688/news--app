@@ -34,8 +34,8 @@ const layouts = [
 const articles = ref([])
 const loading = ref(true)
 const error = ref('')
-const country = ref('NG')
-const category = ref('general')
+const country = ref(localStorage.getItem('country') || 'NG')
+const category = ref(localStorage.getItem('category') || 'general')
 const query = ref('')
 const layout = ref(localStorage.getItem('layout') || 'grid')
 
@@ -49,6 +49,17 @@ const currentCategory = computed(
 function setLayout(value) {
   layout.value = value
   localStorage.setItem('layout', value)
+}
+
+function pickCategory(value) {
+  category.value = value
+  localStorage.setItem('category', value)
+  fetchNews()
+}
+
+function onCountryChange() {
+  localStorage.setItem('country', country.value)
+  fetchNews()
 }
 
 function formatDate(value) {
@@ -105,25 +116,34 @@ onMounted(fetchNews)
     <section class="controls">
       <label class="field">
         <span>Country</span>
-        <select v-model="country" @change="fetchNews">
+        <select v-model="country" @change="onCountryChange">
           <option v-for="c in countries" :key="c.code" :value="c.code">
             {{ c.name }}
           </option>
         </select>
       </label>
 
-      <label class="field">
+      <div class="field chips-field">
         <span>Category</span>
-        <select v-model="category" @change="fetchNews">
-          <option v-for="c in categories" :key="c.value" :value="c.value">
+        <div class="chips">
+          <button
+            v-for="c in categories"
+            :key="c.value"
+            class="chip"
+            :class="[`chip-${c.value}`, { active: category === c.value }]"
+            @click="pickCategory(c.value)"
+          >
             {{ c.label }}
-          </option>
-        </select>
-      </label>
+          </button>
+        </div>
+      </div>
 
       <div class="search">
         <input v-model="query" placeholder="Search headlines…" @keyup.enter="fetchNews" />
         <button class="primary" @click="fetchNews">Search</button>
+        <button class="icon-btn" :class="{ spinning: loading }" @click="fetchNews" title="Refresh">
+          ⟳
+        </button>
       </div>
 
       <div class="layout-switch" role="group" aria-label="Layout">
@@ -211,6 +231,16 @@ onMounted(fetchNews)
     'Segoe UI',
     sans-serif;
   color: var(--text);
+}
+.page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(120deg, #a5b4fc33, #f9a8d433, #6ee7b733, #fcd34d33);
+  background-size: 300% 300%;
+  animation: drift 18s ease infinite;
+  pointer-events: none;
 }
 .hero {
   position: relative;
@@ -325,6 +355,71 @@ input:focus {
   box-shadow: var(--shadow-hover);
 }
 
+.icon-btn {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input-bg);
+  color: var(--accent);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.icon-btn.spinning {
+  animation: spin 0.8s linear infinite;
+}
+
+.chips-field {
+  flex: 1 1 100%;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.chip {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+.chip:hover {
+  transform: translateY(-2px);
+}
+.chip.active {
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+.chip-general.active {
+  background: #6366f1;
+}
+.chip-business.active {
+  background: #10b981;
+}
+.chip-technology.active {
+  background: #0ea5e9;
+}
+.chip-sports.active {
+  background: #f97316;
+}
+.chip-health.active {
+  background: #ec4899;
+}
+.chip-science.active {
+  background: #8b5cf6;
+}
+.chip-entertainment.active {
+  background: #eab308;
+}
+
 .layout-switch {
   display: flex;
   gap: 0.35rem;
@@ -372,13 +467,18 @@ input:focus {
   overflow: hidden;
   box-shadow: var(--shadow);
   animation: fadeUp 0.5s ease both;
+  transform-style: preserve-3d;
+  will-change: transform;
   transition:
     transform 0.25s ease,
     box-shadow 0.25s ease;
 }
 .card:hover {
-  transform: translateY(-4px);
+  transform: perspective(900px) translateY(-6px) rotateX(2deg) rotateY(-2deg);
   box-shadow: var(--shadow-hover);
+}
+.card:nth-child(even):hover {
+  transform: perspective(900px) translateY(-6px) rotateX(2deg) rotateY(2deg);
 }
 .thumb {
   height: 180px;
@@ -471,7 +571,6 @@ input:focus {
   text-decoration: underline;
 }
 
-/* List layout: image beside text, one column */
 .layout-list.grid {
   grid-template-columns: 1fr;
   gap: 1rem;
@@ -486,7 +585,6 @@ input:focus {
   flex-shrink: 0;
 }
 
-/* Compact layout: smaller cards, no description */
 .layout-compact.grid {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 0.9rem;
@@ -579,6 +677,22 @@ input:focus {
   }
   50% {
     transform: translate(-50%, 12px);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes drift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
   }
 }
 
