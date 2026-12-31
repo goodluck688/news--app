@@ -1,6 +1,20 @@
 <script setup>
+import { ref, onMounted, onUnmounted } from 'vue'
 import { dark, toggleTheme } from './theme'
 import { toasts } from './toast'
+
+const showTop = ref(false)
+
+function onScroll() {
+  showTop.value = window.scrollY > 400
+}
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
+onUnmounted(() => window.removeEventListener('scroll', onScroll))
 </script>
 
 <template>
@@ -12,6 +26,8 @@ import { toasts } from './toast'
     </button>
   </header>
   <RouterView />
+
+  <button v-show="showTop" class="scroll-top" @click="scrollToTop" title="Back to top">↑</button>
 
   <div class="toast-stack">
     <div v-for="t in toasts" :key="t.id" class="toast">{{ t.message }}</div>
@@ -49,6 +65,28 @@ import { toasts } from './toast'
   background: var(--card);
   color: var(--text);
   cursor: pointer;
+}
+
+.scroll-top {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 1.5rem;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: white;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-hover);
+  z-index: 40;
+  animation: toastIn 0.3s ease both;
+  transition: transform 0.2s ease;
+}
+.scroll-top:hover {
+  transform: translateY(-3px);
 }
 
 .toast-stack {
