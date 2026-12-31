@@ -4,17 +4,15 @@ export default async function handler(req, res) {
     return res.status(500).json({ status: 'error', message: 'Server is missing its API key' })
   }
 
-  const { endpoint = 'latest-news', category = 'general', keywords = '' } = req.query
+  const { endpoint = 'latest-news', category = 'general', keywords = '', country = '' } = req.query
 
   const params = new URLSearchParams({
     apiKey,
-    country: 'US',
     language: 'en',
     category,
   })
-  if (endpoint === 'search' && keywords) {
-    params.set('keywords', keywords)
-  }
+  if (country) params.set('country', country)
+  if (endpoint === 'search' && keywords) params.set('keywords', keywords)
 
   const path = endpoint === 'search' ? 'search' : 'latest-news'
 

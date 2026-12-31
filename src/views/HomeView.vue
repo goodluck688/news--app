@@ -1,12 +1,43 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { toggleFavorite, isFavorite } from '../favorites'
+
+const countries = [
+  { code: '', name: 'All countries' },
+  { code: 'NG', name: 'Nigeria' },
+  { code: 'US', name: 'United States' },
+  { code: 'GB', name: 'United Kingdom' },
+  { code: 'ZA', name: 'South Africa' },
+  { code: 'KE', name: 'Kenya' },
+  { code: 'GH', name: 'Ghana' },
+  { code: 'IN', name: 'India' },
+  { code: 'CA', name: 'Canada' },
+  { code: 'AU', name: 'Australia' },
+]
+
+const categories = [
+  { value: 'general', label: 'General' },
+  { value: 'business', label: 'Business' },
+  { value: 'technology', label: 'Technology' },
+  { value: 'sports', label: 'Sports' },
+  { value: 'health', label: 'Health' },
+  { value: 'science', label: 'Science' },
+  { value: 'entertainment', label: 'Entertainment' },
+]
 
 const articles = ref([])
 const loading = ref(true)
 const error = ref('')
+const country = ref('NG')
 const category = ref('general')
 const query = ref('')
+
+const currentCountry = computed(
+  () => countries.find((c) => c.code === country.value)?.name ?? 'All countries',
+)
+const currentCategory = computed(
+  () => categories.find((c) => c.value === category.value)?.label ?? 'General',
+)
 
 function formatDate(value) {
   if (!value) return ''
@@ -19,6 +50,8 @@ async function fetchNews() {
   error.value = ''
   try {
     const params = new URLSearchParams({ category: category.value })
+    if (country.value) params.set('country', country.value)
+
     let endpoint = 'latest-news'
     if (query.value.trim()) {
       endpoint = 'search'
@@ -50,48 +83,93 @@ onMounted(fetchNews)
 </script>
 
 <template>
-  <main>
-    <h1>Top Headlines</h1>
+  <main class="page">
+    <header class="hero">
+      <span class="eyebrow">Live news</span>
+      <h1>Top Headlines</h1>
+      <p class="sub">{{ currentCountry }} · {{ currentCategory }}</p>
+    </header>
 
-    <div class="controls">
-      <label>
-        Category:
-        <select v-model="category" @change="fetchNews">
-          <option value="general">General</option>
-          <option value="business">Business</option>
-          <option value="technology">Technology</option>
-          <option value="sports">Sports</option>
-          <option value="health">Health</option>
-          <option value="science">Science</option>
-          <option value="entertainment">Entertainment</option>
+    <section class="controls">
+      <label class="field">
+        <span>Country</span>
+        <select v-model="country" @change="fetchNews">
+          <option v-for="c in countries" :key="c.code" :value="c.code">
+            {{ c.name }}
+          </option>
         </select>
       </label>
 
-      <input v-model="query" placeholder="Search headlines" @keyup.enter="fetchNews" />
-      <button @click="fetchNews">Search</button>
+      <label class="field">
+        <span>Category</span>
+        <select v-model="category" @change="fetchNews">
+          <option v-for="c in categories" :key="c.value" :value="c.value">
+            {{ c.label }}
+          </option>
+        </select>
+      </label>
+
+      <div class="search">
+        <input v-model="query" placeholder="Search headlines…" @keyup.enter="fetchNews" />
+        <button class="primary" @click="fetchNews">Search</button>
+      </div>
+    </section>
+
+    <ul v-if="loading" class="grid">
+      <li v-for="n in 6" :key="n" class="skeleton">
+        <div class="sk-img"></div>
+        <div class="sk-line"></div>
+        <div class="sk-line"></div>
+        <div class="sk-line short"></div>
+      </li>
+    </ul>
+
+    <div v-else-if="error" class="state error">
+      <p>Something went wrong: {{ error }}</p>
+      <button class="primary" @click="fetchNews">Try again</button>
     </div>
 
-    <p v-if="loading">Loading news...</p>
-    <div v-else-if="error">
-      <p>Something went wrong: {{ error }}</p>
-      <button @click="fetchNews">Try again</button>
+    <div v-else-if="articles.length === 0" class="state">
+      <p>No articles found. Try another country, category, or search term.</p>
     </div>
-    <p v-else-if="articles.length === 0">No articles found. Try another category or search term.</p>
-    <ul v-else>
-      <li v-for="article in articles" :key="article.url" class="article">
-        <img v-if="article.urlToImage" :src="article.urlToImage" :alt="article.title" width="300" />
-        <div>
-          <a :href="article.url" target="_blank" rel="noopener">
-            {{ article.title }}
-          </a>
+
+    <ul v-else class="grid">
+      <li
+        v-for="(article, i) in articles"
+        :key="article.url"
+        class="card"
+        :style="{ animationDelay: `${i * 60}ms` }"
+      >
+        <div class="thumb">
+          <img
+            v-if="article.urlToImage"
+            :src="article.urlToImage"
+            :alt="article.title"
+            loading="lazy"
+          />
+          <div v-else class="thumb-fallback">📰</div>
+        </div>
+
+        <div class="body">
           <p class="meta">
             <span v-if="article.author">{{ article.author }} · </span>
             <span>{{ formatDate(article.published) }}</span>
           </p>
-          <p>{{ article.description }}</p>
-          <button @click="toggleFavorite(article)">
-            {{ isFavorite(article) ? '★ Saved' : '☆ Save' }}
-          </button>
+          <a class="card-title" :href="article.url" target="_blank" rel="noopener">
+            {{ article.title }}
+          </a>
+          <p class="desc">{{ article.description }}</p>
+
+          <div class="actions">
+            <button
+              class="save"
+              :class="{ saved: isFavorite(article) }"
+              @click="toggleFavorite(article)"
+            >
+              {{ isFavorite(article) ? '★ Saved' : '☆ Save' }}
+            </button>
+            <a class="read" :href="article.url" target="_blank" rel="noopener">Read →</a>
+          </div>
         </div>
       </li>
     </ul>
@@ -99,10 +177,10 @@ onMounted(fetchNews)
 </template>
 
 <style scoped>
-main {
-  max-width: 900px;
+.page {
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: 2rem 1.25rem 3rem;
   font-family:
     system-ui,
     -apple-system,
@@ -110,79 +188,328 @@ main {
     sans-serif;
   color: var(--text);
 }
-h1 {
-  font-size: 2rem;
-  margin-bottom: 1.5rem;
+
+.hero {
+  position: relative;
+  text-align: center;
+  padding: 1.5rem 0 1.25rem;
+  animation: fadeUp 0.6s ease both;
 }
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  width: 460px;
+  height: 220px;
+  background: radial-gradient(circle, var(--accent), transparent 70%);
+  opacity: 0.25;
+  filter: blur(30px);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: float 7s ease-in-out infinite;
+}
+.eyebrow {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+h1 {
+  font-size: clamp(2rem, 5vw, 3rem);
+  margin: 0.5rem 0 0.25rem;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.sub {
+  margin: 0;
+  color: var(--muted);
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+  align-items: flex-end;
+  gap: 0.9rem;
+  padding: 1rem;
   margin-bottom: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
 }
-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  color: var(--muted);
 }
 select,
 input {
-  padding: 0.5rem 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  font-size: 1rem;
   background: var(--input-bg);
   color: var(--text);
+  font-size: 0.95rem;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
-input {
-  min-width: 220px;
+select {
+  min-width: 170px;
 }
-ul {
-  padding: 0;
+select:focus,
+input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
 }
-.article {
+.search {
   display: flex;
-  gap: 1rem;
-  list-style: none;
-  padding: 1rem;
-  margin-bottom: 1rem;
-  border: 1px solid var(--border);
+  flex: 1;
+  gap: 0.5rem;
+  min-width: 240px;
+}
+.search input {
+  flex: 1;
+}
+
+.primary {
+  padding: 0.6rem 1.1rem;
+  border: none;
   border-radius: 10px;
-  background: var(--card);
-}
-.article img {
-  width: 220px;
-  height: 140px;
-  object-fit: cover;
-  border-radius: 8px;
-  flex-shrink: 0;
-}
-.article a {
-  color: var(--link);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: white;
   font-weight: 600;
-  font-size: 1.1rem;
-  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
 }
-.article a:hover {
-  text-decoration: underline;
+.primary:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
 }
-.article p {
-  color: var(--muted);
-  margin: 0.5rem 0;
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  animation: fadeUp 0.5s ease both;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+}
+.thumb {
+  height: 180px;
+  overflow: hidden;
+  background: var(--border);
+}
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+.card:hover .thumb img {
+  transform: scale(1.06);
+}
+.thumb-fallback {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-size: 2.5rem;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  opacity: 0.85;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem 1.1rem 1.1rem;
 }
 .meta {
-  font-size: 0.85rem;
+  margin: 0;
+  font-size: 0.8rem;
   color: var(--muted);
 }
-@media (max-width: 640px) {
-  .article {
-    flex-direction: column;
+.card-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--link);
+  text-decoration: none;
+}
+.card-title:hover {
+  text-decoration: underline;
+}
+.desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: auto;
+  padding-top: 0.5rem;
+}
+.save {
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.save:hover {
+  border-color: var(--accent);
+}
+.save.saved {
+  background: var(--accent);
+  border-color: transparent;
+  color: white;
+  animation: pop 0.35s ease;
+}
+.read {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.read:hover {
+  text-decoration: underline;
+}
+
+.skeleton {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  padding-bottom: 1rem;
+  animation: fadeUp 0.4s ease both;
+}
+.sk-img,
+.sk-line {
+  background: linear-gradient(90deg, var(--border) 25%, transparent 37%, var(--border) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+.sk-img {
+  height: 180px;
+}
+.sk-line {
+  height: 12px;
+  margin: 0.8rem 1.1rem 0;
+  border-radius: 6px;
+}
+.sk-line.short {
+  width: 50%;
+}
+
+.state {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: 16px;
+  animation: fadeUp 0.4s ease both;
+}
+.state.error {
+  color: #dc2626;
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
   }
-  .article img {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes shimmer {
+  0% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0 50%;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, 12px);
+  }
+}
+
+@media (max-width: 640px) {
+  .controls {
+    padding: 0.75rem;
+  }
+  select {
+    min-width: 0;
     width: 100%;
-    height: auto;
+  }
+  .field {
+    flex: 1 1 45%;
+  }
+  .hero::before {
+    display: none;
   }
 }
 </style>
