@@ -5,6 +5,8 @@ import { showToast } from '../toast'
 
 const PAGE_SIZE = 30
 const MAX_PAGES = 4 // Free plan returns up to 100 results per search. Raise on a paid plan.
+const CACHE_KEY = 'newsCache'
+const MAX_CACHE_ENTRIES = 10
 
 const countries = [
   { code: '', name: 'All countries' },
@@ -62,6 +64,9 @@ const showSources = ref(false)
 const page = ref(1)
 const hasMore = ref(false)
 const sentinel = ref(null)
+const isOnline = ref(navigator.onLine)
+const usingCache = ref(false)
+const cachedAt = ref(null)
 
 const currentCountry = computed(
   () => countries.find((c) => c.code === country.value)?.name ?? 'All countries',
@@ -150,6 +155,10 @@ function formatDate(value) {
   return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+function formatSavedTime(ms) {
+  return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
 function mapArticle(item) {
   return {
     url: item.url,
@@ -160,6 +169,35 @@ function mapArticle(item) {
     category: item.category?.[0] || 'general',
     urlToImage: item.image && item.image !== 'None' ? item.image : null,
   }
+}
+
+function cacheId() {
+  return [country.value, category.value, query.value.trim()].join('|')
+}
+
+function readCache() {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}')
+  } catch {
+    return {}
+  }
+}
+
+function saveCache(list) {
+  const all = readCache()
+  all[cacheId()] = { savedAt: Date.now(), articles: list }
+  const newest = Object.entries(all)
+    .sort((a, b) => b[1].savedAt - a[1].savedAt)
+    .slice(0, MAX_CACHE_ENTRIES)
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(Object.fromEntries(newest)))
+  } catch {
+    // Storage is full. Skip caching rather than break the page.
+  }
+}
+
+function loadCache() {
+  return readCache()[cacheId()] || null
 }
 
 async function requestPage(pageNumber) {
@@ -188,22 +226,37 @@ async function requestPage(pageNumber) {
 async function fetchNews() {
   loading.value = true
   error.value = ''
+  usingCache.value = false
   page.value = 1
   try {
+    if (!navigator.onLine) throw new TypeError('offline')
     const list = await requestPage(1)
     articles.value = list
     hasMore.value = list.length === PAGE_SIZE && page.value < MAX_PAGES
+    saveCache(list)
   } catch (err) {
-    error.value = err.message
-    articles.value = []
-    hasMore.value = false
+    const offline = err instanceof TypeError || !navigator.onLine
+    const cached = offline ? loadCache() : null
+    if (cached) {
+      articles.value = cached.articles
+      cachedAt.value = cached.savedAt
+      usingCache.value = true
+      hasMore.value = false
+    } else {
+      articles.value = []
+      hasMore.value = false
+      error.value = offline
+        ? "You're offline, and no saved headlines exist for this selection yet."
+        : err.message
+    }
   } finally {
     loading.value = false
   }
 }
 
 async function loadMore() {
-  if (!hasMore.value || loadingMore.value || loading.value) return
+  if (!hasMore.value || loadingMore.value || loading.value || usingCache.value) return
+  if (!navigator.onLine) return
   loadingMore.value = true
   try {
     const nextPage = page.value + 1
@@ -219,10 +272,22 @@ async function loadMore() {
   }
 }
 
+function onOnline() {
+  isOnline.value = true
+  showToast('Back online')
+}
+
+function onOffline() {
+  isOnline.value = false
+  showToast("You're offline. Saved headlines will show.")
+}
+
 let observer
 
 onMounted(() => {
   fetchNews()
+  window.addEventListener('online', onOnline)
+  window.addEventListener('offline', onOffline)
   observer = new IntersectionObserver(
     (entries) => {
       if (entries[0].isIntersecting) loadMore()
@@ -232,7 +297,11 @@ onMounted(() => {
   if (sentinel.value) observer.observe(sentinel.value)
 })
 
-onUnmounted(() => observer?.disconnect())
+onUnmounted(() => {
+  observer?.disconnect()
+  window.removeEventListener('online', onOnline)
+  window.removeEventListener('offline', onOffline)
+})
 </script>
 
 <template>
@@ -240,7 +309,10 @@ onUnmounted(() => observer?.disconnect())
     <header class="hero">
       <span class="eyebrow">Live news</span>
       <h1>Top Headlines</h1>
-      <p class="sub">{{ currentCountry }} · {{ currentCategory }}</p>
+      <p class="sub">
+        {{ currentCountry }} · {{ currentCategory }}
+        <span v-if="!isOnline" class="offline-pill">Offline</span>
+      </p>
     </header>
 
     <section class="controls">
@@ -289,6 +361,14 @@ onUnmounted(() => observer?.disconnect())
       </div>
     </section>
 
+    <div v-if="usingCache" class="offline-banner" role="status">
+      <span>
+        📴 Showing saved headlines from {{ formatSavedTime(cachedAt) }}.
+        <template v-if="!isOnline">You're offline.</template>
+      </span>
+      <button class="primary" :disabled="!isOnline" @click="fetchNews">Refresh</button>
+    </div>
+
     <section v-if="seenSources.length" class="sources">
       <button class="sources-toggle" @click="showSources = !showSources">
         {{ showSources ? 'Hide source filter' : 'Filter sources' }}
@@ -321,7 +401,7 @@ onUnmounted(() => observer?.disconnect())
     </ul>
 
     <div v-else-if="error" class="state error">
-      <p>Something went wrong: {{ error }}</p>
+      <p>{{ error }}</p>
       <button class="primary" @click="fetchNews">Try again</button>
     </div>
 
@@ -395,7 +475,7 @@ onUnmounted(() => observer?.disconnect())
       </li>
     </ul>
 
-    <div v-if="!loading && !error && articles.length" class="more">
+    <div v-if="!loading && !error && articles.length && !usingCache" class="more">
       <p v-if="loadingMore" class="more-text">Loading more stories…</p>
       <button v-else-if="hasMore" class="primary" @click="loadMore">Load more</button>
       <p v-else class="more-text">You've reached the end of the results.</p>
@@ -471,6 +551,18 @@ h1 {
   margin: 0;
   color: var(--muted);
 }
+.offline-pill {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #dc2626;
+  color: white;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
 
 .controls {
   display: flex;
@@ -533,11 +625,18 @@ input:focus {
   cursor: pointer;
   transition:
     transform 0.15s ease,
-    box-shadow 0.2s ease;
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
 }
 .primary:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow-hover);
+}
+.primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 .icon-btn {
@@ -551,6 +650,22 @@ input:focus {
 }
 .icon-btn.spinning {
   animation: spin 0.8s linear infinite;
+}
+
+.offline-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid #f59e0b;
+  color: var(--text);
+  font-size: 0.92rem;
+  animation: fadeUp 0.35s ease both;
 }
 
 .chips-field {
