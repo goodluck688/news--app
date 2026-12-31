@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { showToast } from './toast'
 
 export const favorites = ref(JSON.parse(localStorage.getItem('favorites') || '[]'))
 
@@ -10,6 +11,7 @@ export function toggleFavorite(article) {
     favorites.value.splice(index, 1)
   }
   localStorage.setItem('favorites', JSON.stringify(favorites.value))
+  showToast(index === -1 ? 'Article saved' : 'Article removed')
 }
 
 export function isFavorite(article) {
