@@ -13,8 +13,31 @@ function scrollToTop() {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-onMounted(() => window.addEventListener('scroll', onScroll, { passive: true }))
-onUnmounted(() => window.removeEventListener('scroll', onScroll))
+function isTyping(event) {
+  const tag = event.target.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || event.target.isContentEditable
+}
+
+function onKeydown(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  if (isTyping(event)) return
+
+  if (event.key === '/') {
+    event.preventDefault()
+    document.querySelector('input[placeholder="Search headlines…"]')?.focus()
+  } else if (event.key.toLowerCase() === 'd') {
+    toggleTheme()
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('keydown', onKeydown)
+})
+onUnmounted(() => {
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('keydown', onKeydown)
+})
 </script>
 
 <template>
