@@ -1,7 +1,10 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { toggleFavorite, isFavorite, isRead, markRead } from '../favorites'
 import { showToast } from '../toast'
+
+const PAGE_SIZE = 30
+const MAX_PAGES = 4 // Free plan returns up to 100 results per search. Raise on a paid plan.
 
 const countries = [
   { code: '', name: 'All countries' },
@@ -48,6 +51,7 @@ const badgeColors = {
 
 const articles = ref([])
 const loading = ref(true)
+const loadingMore = ref(false)
 const error = ref('')
 const country = ref(localStorage.getItem('country') || 'NG')
 const category = ref(localStorage.getItem('category') || 'general')
@@ -55,6 +59,9 @@ const query = ref('')
 const layout = ref(localStorage.getItem('layout') || 'grid')
 const hiddenSources = ref(JSON.parse(localStorage.getItem('hiddenSources') || '[]'))
 const showSources = ref(false)
+const page = ref(1)
+const hasMore = ref(false)
+const sentinel = ref(null)
 
 const currentCountry = computed(
   () => countries.find((c) => c.code === country.value)?.name ?? 'All countries',
@@ -143,42 +150,89 @@ function formatDate(value) {
   return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
+function mapArticle(item) {
+  return {
+    url: item.url,
+    title: item.title,
+    description: item.description,
+    author: item.author,
+    published: item.published,
+    category: item.category?.[0] || 'general',
+    urlToImage: item.image && item.image !== 'None' ? item.image : null,
+  }
+}
+
+async function requestPage(pageNumber) {
+  const params = new URLSearchParams({
+    category: category.value,
+    page_number: String(pageNumber),
+    page_size: String(PAGE_SIZE),
+  })
+  if (country.value) params.set('country', country.value)
+
+  let endpoint = 'latest-news'
+  if (query.value.trim()) {
+    endpoint = 'search'
+    params.set('keywords', query.value.trim())
+  }
+  params.set('endpoint', endpoint)
+
+  const response = await fetch(`/api/news?${params}`)
+  const data = await response.json()
+  if (!response.ok || data.status !== 'ok') {
+    throw new Error(data.message || `Request failed with status ${response.status}`)
+  }
+  return data.news.map(mapArticle)
+}
+
 async function fetchNews() {
   loading.value = true
   error.value = ''
+  page.value = 1
   try {
-    const params = new URLSearchParams({ category: category.value })
-    if (country.value) params.set('country', country.value)
-
-    let endpoint = 'latest-news'
-    if (query.value.trim()) {
-      endpoint = 'search'
-      params.set('keywords', query.value.trim())
-    }
-    params.set('endpoint', endpoint)
-
-    const response = await fetch(`/api/news?${params}`)
-    const data = await response.json()
-    if (!response.ok || data.status !== 'ok') {
-      throw new Error(data.message || `Request failed with status ${response.status}`)
-    }
-    articles.value = data.news.map((item) => ({
-      url: item.url,
-      title: item.title,
-      description: item.description,
-      author: item.author,
-      published: item.published,
-      category: item.category?.[0] || 'general',
-      urlToImage: item.image && item.image !== 'None' ? item.image : null,
-    }))
+    const list = await requestPage(1)
+    articles.value = list
+    hasMore.value = list.length === PAGE_SIZE && page.value < MAX_PAGES
   } catch (err) {
     error.value = err.message
+    articles.value = []
+    hasMore.value = false
   } finally {
     loading.value = false
   }
 }
 
-onMounted(fetchNews)
+async function loadMore() {
+  if (!hasMore.value || loadingMore.value || loading.value) return
+  loadingMore.value = true
+  try {
+    const nextPage = page.value + 1
+    const list = await requestPage(nextPage)
+    const seen = new Set(articles.value.map((a) => a.url))
+    articles.value.push(...list.filter((a) => !seen.has(a.url)))
+    page.value = nextPage
+    hasMore.value = list.length === PAGE_SIZE && page.value < MAX_PAGES
+  } catch (err) {
+    showToast('Could not load more articles')
+  } finally {
+    loadingMore.value = false
+  }
+}
+
+let observer
+
+onMounted(() => {
+  fetchNews()
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries[0].isIntersecting) loadMore()
+    },
+    { rootMargin: '200px' },
+  )
+  if (sentinel.value) observer.observe(sentinel.value)
+})
+
+onUnmounted(() => observer?.disconnect())
 </script>
 
 <template>
@@ -284,7 +338,7 @@ onMounted(fetchNews)
         :key="article.url"
         class="card"
         :class="{ 'is-read': isRead(article) }"
-        :style="{ animationDelay: `${i * 60}ms` }"
+        :style="{ animationDelay: `${(i % PAGE_SIZE) * 40}ms` }"
       >
         <div class="thumb">
           <img
@@ -340,6 +394,14 @@ onMounted(fetchNews)
         </div>
       </li>
     </ul>
+
+    <div v-if="!loading && !error && articles.length" class="more">
+      <p v-if="loadingMore" class="more-text">Loading more stories…</p>
+      <button v-else-if="hasMore" class="primary" @click="loadMore">Load more</button>
+      <p v-else class="more-text">You've reached the end of the results.</p>
+    </div>
+
+    <div ref="sentinel" class="sentinel"></div>
   </main>
 </template>
 
@@ -806,6 +868,21 @@ input:focus {
 }
 .layout-compact .body {
   padding: 0.85rem;
+}
+
+.more {
+  display: grid;
+  place-items: center;
+  margin: 2rem 0 0.5rem;
+}
+.more-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.sentinel {
+  height: 1px;
 }
 
 .skeleton {
