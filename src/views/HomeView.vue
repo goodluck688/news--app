@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { toggleFavorite, isFavorite } from '../favorites'
+import { toggleFavorite, isFavorite, isRead, markRead } from '../favorites'
 
 const countries = [
   { code: '', name: 'All countries' },
@@ -206,6 +206,7 @@ onMounted(fetchNews)
         v-for="(article, i) in articles"
         :key="article.url"
         class="card"
+        :class="{ 'is-read': isRead(article) }"
         :style="{ animationDelay: `${i * 60}ms` }"
       >
         <div class="thumb">
@@ -226,7 +227,13 @@ onMounted(fetchNews)
             <span v-if="article.author">{{ article.author }} · </span>
             <span>{{ formatDate(article.published) }}</span>
           </p>
-          <a class="card-title" :href="article.url" target="_blank" rel="noopener">
+          <a
+            class="card-title"
+            :href="article.url"
+            target="_blank"
+            rel="noopener"
+            @click="markRead(article)"
+          >
             {{ article.title }}
           </a>
           <p class="desc">{{ article.description }}</p>
@@ -239,7 +246,15 @@ onMounted(fetchNews)
             >
               {{ isFavorite(article) ? '★ Saved' : '☆ Save' }}
             </button>
-            <a class="read" :href="article.url" target="_blank" rel="noopener">Read →</a>
+            <a
+              class="read"
+              :href="article.url"
+              target="_blank"
+              rel="noopener"
+              @click="markRead(article)"
+            >
+              Read →
+            </a>
           </div>
         </div>
       </li>
@@ -498,7 +513,8 @@ input:focus {
   will-change: transform;
   transition:
     transform 0.25s ease,
-    box-shadow 0.25s ease;
+    box-shadow 0.25s ease,
+    opacity 0.25s ease;
 }
 .card:hover {
   transform: perspective(900px) translateY(-6px) rotateX(2deg) rotateY(-2deg);
@@ -507,6 +523,13 @@ input:focus {
 .card:nth-child(even):hover {
   transform: perspective(900px) translateY(-6px) rotateX(2deg) rotateY(2deg);
 }
+.card.is-read {
+  opacity: 0.7;
+}
+.card.is-read .card-title {
+  text-decoration: line-through;
+}
+
 .thumb {
   height: 180px;
   overflow: hidden;
