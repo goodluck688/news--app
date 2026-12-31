@@ -1,44 +1,30 @@
-# news -app
+# Top Headlines
 
-This template should help get you started developing with Vue 3 in Vite.
+A news web app built with Vue 3 and Vite. Browse headlines by country and category, search, save articles, and read offline.
 
-## Recommended IDE Setup
+**Live demo:** https://news-app-ruby-eta.vercel.app
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+## Features
 
-## Recommended Browser Setup
+- Headlines by country (including Nigeria) and category, with colorful category chips
+- Search across headlines
+- Three layouts: Grid, List, and Compact
+- Infinite scroll with a "Load more" fallback
+- Save articles and mark them as read, with a Saved page
+- Share button (uses the device's share menu when available)
+- Source filter to hide publishers you don't want
+- Offline mode, showing the last saved headlines
+- Dark and light themes, text size control, and keyboard shortcuts (`/`, `D`, `?`)
+- Remembers your country, category, layout, and settings
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+## Tech stack
 
-## Customize configuration
+- **Frontend:** Vue 3, Vue Router, Vite
+- **Backend:** A Vercel serverless function (`api/news.js`) that keeps the API key on the server
+- **News data:** Currents API
+- **Hosting:** Vercel
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+## Run it locally
 
-## Project Setup
-
-```sh
-npm install
-```
-
-### Compile and Hot-Reload for Development
-
-```sh
-npm run dev
-```
-
-### Compile and Minify for Production
-
-```sh
-npm run build
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+1. Clone the repository and open the project folder.
+2. Install dependencies:
