@@ -53,6 +53,8 @@ const country = ref(localStorage.getItem('country') || 'NG')
 const category = ref(localStorage.getItem('category') || 'general')
 const query = ref('')
 const layout = ref(localStorage.getItem('layout') || 'grid')
+const hiddenSources = ref(JSON.parse(localStorage.getItem('hiddenSources') || '[]'))
+const showSources = ref(false)
 
 const currentCountry = computed(
   () => countries.find((c) => c.code === country.value)?.name ?? 'All countries',
@@ -60,6 +62,41 @@ const currentCountry = computed(
 const currentCategory = computed(
   () => categories.find((c) => c.value === category.value)?.label ?? 'General',
 )
+
+const seenSources = computed(() => {
+  const names = new Set()
+  articles.value.forEach((a) => names.add(sourceName(a.url)))
+  hiddenSources.value.forEach((s) => names.add(s))
+  return [...names].filter(Boolean).sort()
+})
+
+const visibleArticles = computed(() =>
+  articles.value.filter((a) => !hiddenSources.value.includes(sourceName(a.url))),
+)
+
+function sourceName(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
+function isHidden(name) {
+  return hiddenSources.value.includes(name)
+}
+
+function toggleSource(name) {
+  const index = hiddenSources.value.indexOf(name)
+  if (index === -1) {
+    hiddenSources.value.push(name)
+    showToast(`Hiding ${name}`)
+  } else {
+    hiddenSources.value.splice(index, 1)
+    showToast(`Showing ${name} again`)
+  }
+  localStorage.setItem('hiddenSources', JSON.stringify(hiddenSources.value))
+}
 
 function setLayout(value) {
   layout.value = value
@@ -84,14 +121,6 @@ function badgeLabel(value) {
 
 function badgeColor(value) {
   return badgeColors[value] || '#64748b'
-}
-
-function sourceName(url) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return ''
-  }
 }
 
 async function shareArticle(article) {
@@ -206,6 +235,28 @@ onMounted(fetchNews)
       </div>
     </section>
 
+    <section v-if="seenSources.length" class="sources">
+      <button class="sources-toggle" @click="showSources = !showSources">
+        {{ showSources ? 'Hide source filter' : 'Filter sources' }}
+        <span v-if="hiddenSources.length">({{ hiddenSources.length }} hidden)</span>
+      </button>
+
+      <div v-if="showSources" class="sources-panel">
+        <p class="sources-help">Click a source to hide its articles. Click again to show them.</p>
+        <div class="source-chips">
+          <button
+            v-for="name in seenSources"
+            :key="name"
+            class="source-chip"
+            :class="{ off: isHidden(name) }"
+            @click="toggleSource(name)"
+          >
+            {{ isHidden(name) ? '✕ ' : '' }}{{ name }}
+          </button>
+        </div>
+      </div>
+    </section>
+
     <ul v-if="loading" class="grid" :class="`layout-${layout}`">
       <li v-for="n in 6" :key="n" class="skeleton">
         <div class="sk-img"></div>
@@ -220,13 +271,16 @@ onMounted(fetchNews)
       <button class="primary" @click="fetchNews">Try again</button>
     </div>
 
-    <div v-else-if="articles.length === 0" class="state">
-      <p>No articles found. Try another country, category, or search term.</p>
+    <div v-else-if="visibleArticles.length === 0" class="state">
+      <p v-if="articles.length">
+        All articles here come from hidden sources. Open the source filter to show them again.
+      </p>
+      <p v-else>No articles found. Try another country, category, or search term.</p>
     </div>
 
     <ul v-else class="grid" :class="`layout-${layout}`">
       <li
-        v-for="(article, i) in articles"
+        v-for="(article, i) in visibleArticles"
         :key="article.url"
         class="card"
         :class="{ 'is-read': isRead(article) }"
@@ -362,7 +416,7 @@ h1 {
   align-items: flex-end;
   gap: 0.9rem;
   padding: 1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -516,6 +570,62 @@ input:focus {
 .layout-btn.active {
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   color: white;
+}
+
+.sources {
+  margin-bottom: 1.5rem;
+}
+.sources-toggle {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sources-panel {
+  margin-top: 0.75rem;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  animation: fadeUp 0.3s ease both;
+}
+.sources-help {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.source-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.source-chip {
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.source-chip:hover {
+  transform: translateY(-1px);
+}
+.source-chip.off {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: white;
+  text-decoration: line-through;
 }
 
 .grid {
