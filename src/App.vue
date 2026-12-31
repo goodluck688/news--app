@@ -4,6 +4,7 @@ import { dark, toggleTheme } from './theme'
 import { toasts } from './toast'
 
 const showTop = ref(false)
+const showHelp = ref(false)
 
 function onScroll() {
   showTop.value = window.scrollY > 400
@@ -19,6 +20,10 @@ function isTyping(event) {
 }
 
 function onKeydown(event) {
+  if (event.key === 'Escape') {
+    showHelp.value = false
+    return
+  }
   if (event.ctrlKey || event.metaKey || event.altKey) return
   if (isTyping(event)) return
 
@@ -27,6 +32,8 @@ function onKeydown(event) {
     document.querySelector('input[placeholder="Search headlines…"]')?.focus()
   } else if (event.key.toLowerCase() === 'd') {
     toggleTheme()
+  } else if (event.key === '?') {
+    showHelp.value = !showHelp.value
   }
 }
 
@@ -44,6 +51,7 @@ onUnmounted(() => {
   <header class="nav">
     <RouterLink to="/">Headlines</RouterLink>
     <RouterLink to="/saved">Saved</RouterLink>
+    <button class="help-btn" @click="showHelp = true" title="How to use">?</button>
     <button class="theme-toggle" @click="toggleTheme">
       {{ dark ? '☀ Light' : '☾ Dark' }}
     </button>
@@ -54,6 +62,53 @@ onUnmounted(() => {
 
   <div class="toast-stack">
     <div v-for="t in toasts" :key="t.id" class="toast">{{ t.message }}</div>
+  </div>
+
+  <div v-if="showHelp" class="help-overlay" @click.self="showHelp = false">
+    <div class="help-card" role="dialog" aria-label="How to use">
+      <div class="help-head">
+        <h2>How to use Top Headlines</h2>
+        <button class="help-close" @click="showHelp = false" title="Close">✕</button>
+      </div>
+
+      <section>
+        <h3>Browse</h3>
+        <p>
+          Choose a country and a category. The chips and dropdown update the headlines instantly.
+          Your choices are remembered.
+        </p>
+      </section>
+
+      <section>
+        <h3>Search</h3>
+        <p>
+          Type a word and press Enter, or click Search. Clear the box and search again to see the
+          normal headlines.
+        </p>
+      </section>
+
+      <section>
+        <h3>Layouts</h3>
+        <p>Switch between Grid, List, and Compact views. Your layout is kept for next time.</p>
+      </section>
+
+      <section>
+        <h3>Save articles</h3>
+        <p>
+          Click ☆ Save on any story to keep it. Open the Saved page to find everything you've saved.
+        </p>
+      </section>
+
+      <section>
+        <h3>Keyboard shortcuts</h3>
+        <ul class="shortcuts">
+          <li><kbd>/</kbd> jump to search</li>
+          <li><kbd>D</kbd> switch dark and light mode</li>
+          <li><kbd>?</kbd> open or close this guide</li>
+          <li><kbd>Esc</kbd> close this guide</li>
+        </ul>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -88,6 +143,104 @@ onUnmounted(() => {
   background: var(--card);
   color: var(--text);
   cursor: pointer;
+}
+.help-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.help-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.2s ease both;
+}
+.help-card {
+  width: 100%;
+  max-width: 520px;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 1.5rem;
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-hover);
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  animation: fadeUp 0.35s ease both;
+}
+.help-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.help-head h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.help-close {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+.help-card section {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+.help-card h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.95rem;
+  color: var(--accent);
+}
+.help-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+.shortcuts {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.shortcuts li {
+  margin: 0.35rem 0;
+}
+kbd {
+  display: inline-block;
+  min-width: 1.6rem;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--border);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: ui-monospace, monospace;
+  text-align: center;
 }
 
 .scroll-top {
@@ -134,6 +287,24 @@ onUnmounted(() => {
   from {
     opacity: 0;
     transform: translateY(12px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
   }
   to {
     opacity: 1;
