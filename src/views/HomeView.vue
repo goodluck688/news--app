@@ -25,12 +25,19 @@ const categories = [
   { value: 'entertainment', label: 'Entertainment' },
 ]
 
+const layouts = [
+  { value: 'grid', label: '▦ Grid' },
+  { value: 'list', label: '☰ List' },
+  { value: 'compact', label: '▤ Compact' },
+]
+
 const articles = ref([])
 const loading = ref(true)
 const error = ref('')
 const country = ref('NG')
 const category = ref('general')
 const query = ref('')
+const layout = ref(localStorage.getItem('layout') || 'grid')
 
 const currentCountry = computed(
   () => countries.find((c) => c.code === country.value)?.name ?? 'All countries',
@@ -38,6 +45,11 @@ const currentCountry = computed(
 const currentCategory = computed(
   () => categories.find((c) => c.value === category.value)?.label ?? 'General',
 )
+
+function setLayout(value) {
+  layout.value = value
+  localStorage.setItem('layout', value)
+}
 
 function formatDate(value) {
   if (!value) return ''
@@ -113,9 +125,21 @@ onMounted(fetchNews)
         <input v-model="query" placeholder="Search headlines…" @keyup.enter="fetchNews" />
         <button class="primary" @click="fetchNews">Search</button>
       </div>
+
+      <div class="layout-switch" role="group" aria-label="Layout">
+        <button
+          v-for="l in layouts"
+          :key="l.value"
+          class="layout-btn"
+          :class="{ active: layout === l.value }"
+          @click="setLayout(l.value)"
+        >
+          {{ l.label }}
+        </button>
+      </div>
     </section>
 
-    <ul v-if="loading" class="grid">
+    <ul v-if="loading" class="grid" :class="`layout-${layout}`">
       <li v-for="n in 6" :key="n" class="skeleton">
         <div class="sk-img"></div>
         <div class="sk-line"></div>
@@ -133,7 +157,7 @@ onMounted(fetchNews)
       <p>No articles found. Try another country, category, or search term.</p>
     </div>
 
-    <ul v-else class="grid">
+    <ul v-else class="grid" :class="`layout-${layout}`">
       <li
         v-for="(article, i) in articles"
         :key="article.url"
@@ -188,7 +212,6 @@ onMounted(fetchNews)
     sans-serif;
   color: var(--text);
 }
-
 .hero {
   position: relative;
   text-align: center;
@@ -300,6 +323,35 @@ input:focus {
 .primary:hover {
   transform: translateY(-1px);
   box-shadow: var(--shadow-hover);
+}
+
+.layout-switch {
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--input-bg);
+}
+.layout-btn {
+  padding: 0.45rem 0.75rem;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.layout-btn:hover {
+  color: var(--text);
+}
+.layout-btn.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: white;
 }
 
 .grid {
@@ -419,6 +471,39 @@ input:focus {
   text-decoration: underline;
 }
 
+/* List layout: image beside text, one column */
+.layout-list.grid {
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+.layout-list .card {
+  flex-direction: row;
+}
+.layout-list .thumb {
+  width: 240px;
+  height: auto;
+  min-height: 160px;
+  flex-shrink: 0;
+}
+
+/* Compact layout: smaller cards, no description */
+.layout-compact.grid {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.9rem;
+}
+.layout-compact .thumb {
+  height: 120px;
+}
+.layout-compact .desc {
+  display: none;
+}
+.layout-compact .card-title {
+  font-size: 0.95rem;
+}
+.layout-compact .body {
+  padding: 0.85rem;
+}
+
 .skeleton {
   background: var(--card);
   border: 1px solid var(--border);
@@ -510,6 +595,13 @@ input:focus {
   }
   .hero::before {
     display: none;
+  }
+  .layout-list .card {
+    flex-direction: column;
+  }
+  .layout-list .thumb {
+    width: 100%;
+    height: 180px;
   }
 }
 </style>
