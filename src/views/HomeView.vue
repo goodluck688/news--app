@@ -51,6 +51,11 @@ function setLayout(value) {
   localStorage.setItem('layout', value)
 }
 
+function pickCategory(value) {
+  category.value = value
+  fetchNews()
+}
+
 function formatDate(value) {
   if (!value) return ''
   const date = new Date(value.replace(' ', 'T').replace(' +0000', 'Z'))
@@ -112,18 +117,27 @@ onMounted(fetchNews)
         </select>
       </label>
 
-      <label class="field">
+      <div class="field chips-field">
         <span>Category</span>
-        <select v-model="category" @change="fetchNews">
-          <option v-for="c in categories" :key="c.value" :value="c.value">
+        <div class="chips">
+          <button
+            v-for="c in categories"
+            :key="c.value"
+            class="chip"
+            :class="[`chip-${c.value}`, { active: category === c.value }]"
+            @click="pickCategory(c.value)"
+          >
             {{ c.label }}
-          </option>
-        </select>
-      </label>
+          </button>
+        </div>
+      </div>
 
       <div class="search">
         <input v-model="query" placeholder="Search headlines…" @keyup.enter="fetchNews" />
         <button class="primary" @click="fetchNews">Search</button>
+        <button class="icon-btn" :class="{ spinning: loading }" @click="fetchNews" title="Refresh">
+          ⟳
+        </button>
       </div>
 
       <div class="layout-switch" role="group" aria-label="Layout">
@@ -179,429 +193,8 @@ onMounted(fetchNews)
             <span v-if="article.author">{{ article.author }} · </span>
             <span>{{ formatDate(article.published) }}</span>
           </p>
-          <a class="card-title" :href="article.url" target="_blank" rel="noopener">
-            {{ article.title }}
-          </a>
-          <p class="desc">{{ article.description }}</p>
-
-          <div class="actions">
-            <button
-              class="save"
-              :class="{ saved: isFavorite(article) }"
-              @click="toggleFavorite(article)"
-            >
-              {{ isFavorite(article) ? '★ Saved' : '☆ Save' }}
-            </button>
-            <a class="read" :href="article.url" target="_blank" rel="noopener">Read →</a>
-          </div>
         </div>
       </li>
     </ul>
   </main>
 </template>
-
-<style scoped>
-.page {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 2rem 1.25rem 3rem;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-  color: var(--text);
-}
-.hero {
-  position: relative;
-  text-align: center;
-  padding: 1.5rem 0 1.25rem;
-  animation: fadeUp 0.6s ease both;
-}
-.hero::before {
-  content: '';
-  position: absolute;
-  top: -30px;
-  left: 50%;
-  width: 460px;
-  height: 220px;
-  background: radial-gradient(circle, var(--accent), transparent 70%);
-  opacity: 0.25;
-  filter: blur(30px);
-  pointer-events: none;
-  transform: translateX(-50%);
-  animation: float 7s ease-in-out infinite;
-}
-.eyebrow {
-  display: inline-block;
-  padding: 0.25rem 0.75rem;
-  border-radius: 999px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-h1 {
-  font-size: clamp(2rem, 5vw, 3rem);
-  margin: 0.5rem 0 0.25rem;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.sub {
-  margin: 0;
-  color: var(--muted);
-}
-
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.9rem;
-  padding: 1rem;
-  margin-bottom: 1.5rem;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-select,
-input {
-  padding: 0.6rem 0.8rem;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--input-bg);
-  color: var(--text);
-  font-size: 0.95rem;
-  transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-}
-select {
-  min-width: 170px;
-}
-select:focus,
-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
-}
-.search {
-  display: flex;
-  flex: 1;
-  gap: 0.5rem;
-  min-width: 240px;
-}
-.search input {
-  flex: 1;
-}
-
-.primary {
-  padding: 0.6rem 1.1rem;
-  border: none;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: white;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease;
-}
-.primary:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-hover);
-}
-
-.layout-switch {
-  display: flex;
-  gap: 0.35rem;
-  padding: 0.25rem;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--input-bg);
-}
-.layout-btn {
-  padding: 0.45rem 0.75rem;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease;
-}
-.layout-btn:hover {
-  color: var(--text);
-}
-.layout-btn.active {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: white;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: var(--shadow);
-  animation: fadeUp 0.5s ease both;
-  transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
-}
-.card:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--shadow-hover);
-}
-.thumb {
-  height: 180px;
-  overflow: hidden;
-  background: var(--border);
-}
-.thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.5s ease;
-}
-.card:hover .thumb img {
-  transform: scale(1.06);
-}
-.thumb-fallback {
-  height: 100%;
-  display: grid;
-  place-items: center;
-  font-size: 2.5rem;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  opacity: 0.85;
-}
-
-.body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 1rem 1.1rem 1.1rem;
-}
-.meta {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.card-title {
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--link);
-  text-decoration: none;
-}
-.card-title:hover {
-  text-decoration: underline;
-}
-.desc {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.92rem;
-  line-height: 1.5;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: auto;
-  padding-top: 0.5rem;
-}
-.save {
-  padding: 0.35rem 0.85rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--accent);
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-.save:hover {
-  border-color: var(--accent);
-}
-.save.saved {
-  background: var(--accent);
-  border-color: transparent;
-  color: white;
-  animation: pop 0.35s ease;
-}
-.read {
-  color: var(--accent);
-  font-weight: 600;
-  font-size: 0.9rem;
-  text-decoration: none;
-}
-.read:hover {
-  text-decoration: underline;
-}
-
-/* List layout: image beside text, one column */
-.layout-list.grid {
-  grid-template-columns: 1fr;
-  gap: 1rem;
-}
-.layout-list .card {
-  flex-direction: row;
-}
-.layout-list .thumb {
-  width: 240px;
-  height: auto;
-  min-height: 160px;
-  flex-shrink: 0;
-}
-
-/* Compact layout: smaller cards, no description */
-.layout-compact.grid {
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 0.9rem;
-}
-.layout-compact .thumb {
-  height: 120px;
-}
-.layout-compact .desc {
-  display: none;
-}
-.layout-compact .card-title {
-  font-size: 0.95rem;
-}
-.layout-compact .body {
-  padding: 0.85rem;
-}
-
-.skeleton {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  overflow: hidden;
-  padding-bottom: 1rem;
-  animation: fadeUp 0.4s ease both;
-}
-.sk-img,
-.sk-line {
-  background: linear-gradient(90deg, var(--border) 25%, transparent 37%, var(--border) 63%);
-  background-size: 400% 100%;
-  animation: shimmer 1.4s ease infinite;
-}
-.sk-img {
-  height: 180px;
-}
-.sk-line {
-  height: 12px;
-  margin: 0.8rem 1.1rem 0;
-  border-radius: 6px;
-}
-.sk-line.short {
-  width: 50%;
-}
-
-.state {
-  padding: 2.5rem 1rem;
-  text-align: center;
-  color: var(--muted);
-  background: var(--card);
-  border: 1px dashed var(--border);
-  border-radius: 16px;
-  animation: fadeUp 0.4s ease both;
-}
-.state.error {
-  color: #dc2626;
-}
-
-@keyframes fadeUp {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes shimmer {
-  0% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0 50%;
-  }
-}
-@keyframes pop {
-  0% {
-    transform: scale(0.9);
-  }
-  60% {
-    transform: scale(1.08);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes float {
-  0%,
-  100% {
-    transform: translate(-50%, 0);
-  }
-  50% {
-    transform: translate(-50%, 12px);
-  }
-}
-
-@media (max-width: 640px) {
-  .controls {
-    padding: 0.75rem;
-  }
-  select {
-    min-width: 0;
-    width: 100%;
-  }
-  .field {
-    flex: 1 1 45%;
-  }
-  .hero::before {
-    display: none;
-  }
-  .layout-list .card {
-    flex-direction: column;
-  }
-  .layout-list .thumb {
-    width: 100%;
-    height: 180px;
-  }
-}
-</style>
