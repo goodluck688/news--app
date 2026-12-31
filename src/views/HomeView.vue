@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { toggleFavorite, isFavorite, isRead, markRead } from '../favorites'
+import { showToast } from '../toast'
 
 const countries = [
   { code: '', name: 'All countries' },
@@ -83,6 +84,28 @@ function badgeLabel(value) {
 
 function badgeColor(value) {
   return badgeColors[value] || '#64748b'
+}
+
+function sourceName(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+
+async function shareArticle(article) {
+  const shareData = { title: article.title, text: article.title, url: article.url }
+  try {
+    if (navigator.share) {
+      await navigator.share(shareData)
+    } else {
+      await navigator.clipboard.writeText(article.url)
+      showToast('Link copied')
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') showToast('Could not share this article')
+  }
 }
 
 function formatDate(value) {
@@ -224,6 +247,7 @@ onMounted(fetchNews)
             {{ badgeLabel(article.category) }}
           </span>
           <p class="meta">
+            <span class="source">{{ sourceName(article.url) }} · </span>
             <span v-if="article.author">{{ article.author }} · </span>
             <span>{{ formatDate(article.published) }}</span>
           </p>
@@ -245,6 +269,9 @@ onMounted(fetchNews)
               @click="toggleFavorite(article)"
             >
               {{ isFavorite(article) ? '★ Saved' : '☆ Save' }}
+            </button>
+            <button class="share" @click="shareArticle(article)" title="Share this article">
+              ⤴ Share
             </button>
             <a
               class="read"
@@ -575,6 +602,10 @@ input:focus {
   font-size: 0.8rem;
   color: var(--muted);
 }
+.source {
+  font-weight: 700;
+  color: var(--accent);
+}
 .card-title {
   font-size: 1.05rem;
   font-weight: 700;
@@ -597,22 +628,26 @@ input:focus {
 }
 .actions {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 0.5rem;
   margin-top: auto;
   padding-top: 0.5rem;
 }
-.save {
+.save,
+.share {
   padding: 0.35rem 0.85rem;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: transparent;
   color: var(--accent);
   font-weight: 600;
+  font-size: 0.9rem;
   cursor: pointer;
   transition: all 0.2s ease;
 }
-.save:hover {
+.save:hover,
+.share:hover {
   border-color: var(--accent);
 }
 .save.saved {
@@ -622,6 +657,7 @@ input:focus {
   animation: pop 0.35s ease;
 }
 .read {
+  margin-left: auto;
   color: var(--accent);
   font-weight: 600;
   font-size: 0.9rem;
