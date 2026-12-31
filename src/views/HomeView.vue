@@ -18,25 +18,18 @@ async function fetchNews() {
   loading.value = true
   error.value = ''
   try {
-    const apiKey = import.meta.env.VITE_CURRENTS_API_KEY
-    const params = new URLSearchParams({
-      apiKey,
-      country: 'US',
-      language: 'en',
-      category: category.value,
-    })
+    const params = new URLSearchParams({ category: category.value })
     let endpoint = 'latest-news'
     if (query.value.trim()) {
       endpoint = 'search'
       params.set('keywords', query.value.trim())
     }
-    const response = await fetch(`https://api.currentsapi.services/v1/${endpoint}?${params}`)
-    if (!response.ok) {
-      throw new Error(`Request failed with status ${response.status}`)
-    }
+    params.set('endpoint', endpoint)
+
+    const response = await fetch(`/api/news?${params}`)
     const data = await response.json()
-    if (data.status !== 'ok') {
-      throw new Error(data.message || 'Currents API returned an error')
+    if (!response.ok || data.status !== 'ok') {
+      throw new Error(data.message || `Request failed with status ${response.status}`)
     }
     articles.value = data.news.map((item) => ({
       url: item.url,
@@ -115,7 +108,7 @@ main {
     -apple-system,
     'Segoe UI',
     sans-serif;
-  color: #1f2937;
+  color: var(--text);
 }
 h1 {
   font-size: 2rem;
@@ -137,24 +130,14 @@ label {
 select,
 input {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 1rem;
+  background: var(--input-bg);
+  color: var(--text);
 }
 input {
   min-width: 220px;
-}
-button {
-  padding: 0.5rem 0.9rem;
-  border: none;
-  border-radius: 6px;
-  background: #2563eb;
-  color: white;
-  font-size: 0.95rem;
-  cursor: pointer;
-}
-button:hover {
-  background: #1d4ed8;
 }
 ul {
   padding: 0;
@@ -165,9 +148,9 @@ ul {
   list-style: none;
   padding: 1rem;
   margin-bottom: 1rem;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: white;
+  background: var(--card);
 }
 .article img {
   width: 220px;
@@ -177,7 +160,7 @@ ul {
   flex-shrink: 0;
 }
 .article a {
-  color: #111827;
+  color: var(--link);
   font-weight: 600;
   font-size: 1.1rem;
   text-decoration: none;
@@ -186,12 +169,12 @@ ul {
   text-decoration: underline;
 }
 .article p {
-  color: #4b5563;
+  color: var(--muted);
   margin: 0.5rem 0;
 }
 .meta {
   font-size: 0.85rem;
-  color: #6b7280;
+  color: var(--muted);
 }
 @media (max-width: 640px) {
   .article {
